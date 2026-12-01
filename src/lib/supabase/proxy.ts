@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/database.types";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/auth"];
+// /api/push lo llama Postgres (pg_net) sin sesión; se protege con secreto compartido.
+const PUBLIC_PREFIXES = ["/login", "/auth", "/api/push"];
 
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;

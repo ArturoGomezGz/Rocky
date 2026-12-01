@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getDogMembers, signUrls } from "@/lib/status";
@@ -17,6 +18,11 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
     .maybeSingle();
   if (!data) notFound();
   const walk = data;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: dogRow } = await supabase.from("dogs").select("owner_id").eq("id", walk.dog_id).maybeSingle();
+  const canPay = walk.payment === "pending" && dogRow?.owner_id === user?.id;
   const members = await getDogMembers(supabase, walk.dog_id);
   const walkerName = members.find((m) => m.user_id === walk.walker_id)?.full_name ?? null;
   const { data: pts } = await supabase
@@ -63,6 +69,12 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
             </Badge>
           </div>
         </section>
+
+        {canPay && (
+          <Link href={`/pagar/${walk.id}`} className="btn-primary w-full">
+            Pagar este paseo
+          </Link>
+        )}
 
         <section className="grid grid-cols-2 gap-3">
           <Photo url={urls[walk.start_photo_path]} label="Inicio" />

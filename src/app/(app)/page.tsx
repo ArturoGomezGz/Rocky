@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadDogStatuses, signUrls } from "@/lib/status";
 import { formatTime, timeAgo } from "@/lib/format";
 import { Badge, DogAvatar } from "@/components/ui";
+import { PushPrompt } from "@/components/PushSettings";
 
 export default async function HomePage() {
   const supabase = await createClient();
@@ -28,6 +29,8 @@ export default async function HomePage() {
           + Perro
         </Link>
       </header>
+
+      <PushPrompt />
 
       {dogs.length === 0 ? (
         <div className="card text-center text-stone-600">

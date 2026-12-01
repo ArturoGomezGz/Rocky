@@ -2,7 +2,7 @@
 
 - Proyecto: `rocky-walks`, ref/id `igadprkxpgypgqnlrnnw`, región us-east-1
 - URL: https://igadprkxpgypgqnlrnnw.supabase.co
-- Migraciones: `migrations/0001`..`0006` (ya aplicadas en el proyecto).
+- Migraciones: `migrations/0001`..`0009` (ya aplicadas en el proyecto).
 
 ## Auth
 - Trigger `on_auth_user_created` crea `profiles` (full_name = metadata `full_name`, o email/teléfono).
@@ -33,3 +33,13 @@ Solo cuidadores activos pasean; el dueño no. Escrituras en `walks` solo vía RP
 - `walk-photos`: `{dog_id}/{walk_id}/start.jpg|end.jpg`. Lectura e inserción: miembros del perro.
 - `dog-photos`: `{dog_id}/<archivo>`. Lectura: miembros. Escritura/borrado: dueño.
 - El primer segmento de la ruta debe ser el `dog_id`. Usar URLs firmadas (`createSignedUrl`).
+
+## Notificaciones push (0007-0009)
+- Extensiones `pg_net` y `pg_cron`. Tablas: `public.push_subscriptions` (RLS: cada usuario ve/borra las suyas; altas con `register_push_subscription(endpoint, p256dh, auth, user_agent)`), `private.app_config` (`app_base_url`; opcionales `quiet_start`/`quiet_end`, por defecto 22 y 7 CDMX), `private.dog_notice_state` (qué aviso "listo"/recordatorio ya se envió por ventana = último paseo completado).
+- Columnas nuevas: `profiles.notify_ready` (avisos "listo", default true), `dogs.ready_reminder_minutes` (default 60, null = sin recordatorio).
+- Triggers en `walks`: `walks_push_started` (insert), `walks_push_status` (in_progress -> completed/cancelled). Fallan en silencio (warning) y pg_net es asíncrono: `start_walk`/`end_walk` nunca se rompen. Cron `push-ready-notices` (cada 5 min) llama `private.process_ready_notices()`.
+- Secreto compartido (NO está en migraciones): créalo una vez con
+  `select vault.create_secret('<hex aleatorio>', 'push_dispatch_secret');` y pon el mismo valor en `PUSH_DISPATCH_SECRET` de la app. Para rotarlo: `vault.update_secret(...)` + variable de entorno.
+- URL de la app: `update private.app_config set value = 'https://...' where key = 'app_base_url';`
+- `prune_push_subscriptions(p_secret, p_endpoints text[])`: la llama el endpoint con el secreto (ejecutable por anon, protegida por el secreto; el advisor lo marca como WARN a propósito). `pg_net` queda instalado en `public` (no es reubicable).
+- Depuración: `select * from net._http_response order by id desc;` y `select * from cron.job_run_details order by start_time desc;`
