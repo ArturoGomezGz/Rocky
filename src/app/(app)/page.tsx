@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { loadDogStatuses, signUrls } from "@/lib/status";
 import { formatTime, timeAgo } from "@/lib/format";
 import { Badge, DogAvatar } from "@/components/ui";
-import type { Dog } from "@/lib/types";
 
 export default async function HomePage() {
   const supabase = await createClient();
@@ -15,9 +14,9 @@ export default async function HomePage() {
     .select("*")
     .eq("active", true)
     .order("name");
-  const dogs = (data ?? []) as Dog[];
+  const dogs = data ?? [];
   const [statuses, urls] = await Promise.all([
-    loadDogStatuses(supabase, dogs),
+    loadDogStatuses(supabase, dogs.map((d) => d.id)),
     signUrls(supabase, "dog-photos", dogs.map((d) => d.photo_path)),
   ]);
 
@@ -42,6 +41,7 @@ export default async function HomePage() {
         <ul className="space-y-3">
           {dogs.map((dog) => {
             const st = statuses[dog.id];
+            const lastEnded = st?.last_walk?.ended_at;
             const isOwner = dog.owner_id === user?.id;
             return (
               <li key={dog.id}>
@@ -53,19 +53,21 @@ export default async function HomePage() {
                       <Badge tone={isOwner ? "blue" : "gray"}>{isOwner ? "Dueño" : "Cuidador"}</Badge>
                     </div>
                     <p className="text-sm text-stone-600">
-                      {st.inProgress
-                        ? "Paseando ahora"
-                        : st.lastWalk?.ended_at
-                          ? `Último paseo ${timeAgo(st.lastWalk.ended_at)}`
+                      {st?.active_walk
+                        ? `Paseando ahora${st.active_walk.walker_name ? ` (${st.active_walk.is_mine ? "tú" : st.active_walk.walker_name})` : ""}`
+                        : lastEnded
+                          ? `Último paseo ${timeAgo(lastEnded)}`
                           : "Sin paseos todavía"}
                     </p>
                     <div className="mt-1">
-                      {st.canWalk ? (
+                      {!st ? (
+                        <Badge tone="gray">Estado no disponible</Badge>
+                      ) : st.can_walk ? (
                         <Badge tone="green">Se puede pasear</Badge>
-                      ) : st.inProgress ? (
+                      ) : st.active_walk ? (
                         <Badge tone="blue">En paseo</Badge>
-                      ) : st.nextAllowedAt && st.reason?.startsWith("En espera") ? (
-                        <Badge tone="amber">Cooldown hasta {formatTime(st.nextAllowedAt)}</Badge>
+                      ) : st.cooldown_active && st.next_allowed_at ? (
+                        <Badge tone="amber">Espera hasta {formatTime(st.next_allowed_at)}</Badge>
                       ) : (
                         <Badge tone="red">{st.reason}</Badge>
                       )}

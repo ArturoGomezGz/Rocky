@@ -4,9 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
-import { uploadPhoto } from "@/lib/photos";
+import { uploadPhoto, walkPhotoPath } from "@/lib/photos";
 import { ErrorBox, PageHeader } from "@/components/ui";
-import type { Walk } from "@/lib/types";
 
 type Phase = "intro" | "countdown" | "photo" | "sending";
 
@@ -47,15 +46,14 @@ function NewWalk() {
     try {
       const supabase = createClient();
       const folder = crypto.randomUUID();
-      const path = `${dogId}/${folder}/start.jpg`;
+      const path = walkPhotoPath(dogId, folder, "start");
       await uploadPhoto(supabase, "walk-photos", path, file);
       const { data, error } = await supabase.rpc("start_walk", {
         p_dog: dogId,
         p_photo_path: path,
       });
       if (error) throw error;
-      const walk = (Array.isArray(data) ? data[0] : data) as Walk;
-      router.replace(`/paseo/${walk.id}`);
+      router.replace(`/paseo/${data.id}`);
     } catch (err) {
       setError(friendlyError(err));
       setPhase("photo");

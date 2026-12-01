@@ -96,10 +96,9 @@ export function Thumb({ url, label }: { url?: string; label: string }) {
         sin foto
       </div>
     );
+  // Sin <a>: Thumb se usa dentro de un <Link> (anidar enlaces rompe la hidratación).
   return (
-    <a href={url} target="_blank" rel="noreferrer">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={label} className="h-16 w-16 rounded-lg object-cover" />
-    </a>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt={label} className="h-16 w-16 rounded-lg object-cover" />
   );
 }

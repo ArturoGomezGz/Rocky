@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { computeDogStatus, signUrls } from "@/lib/status";
+import { getDogMembers, getDogStatus, signUrls } from "@/lib/status";
 import {
   formatDateTime,
   formatDistance,
@@ -13,9 +13,6 @@ import {
 } from "@/lib/format";
 import { Badge, DogAvatar, PageHeader, Thumb } from "@/components/ui";
 import PayActions from "@/components/PayActions";
-import type { Balance, Dog, Walk } from "@/lib/types";
-
-type WalkRow = Walk & { walker: { full_name: string; clabe: string | null } | null };
 
 export default async function DogPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -25,35 +22,44 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
   } = await supabase.auth.getUser();
   const { data } = await supabase.from("dogs").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const dog = data as Dog;
+  const dog = data;
   const isOwner = dog.owner_id === user?.id;
 
-  const [{ data: walksData }, { data: balData }, { data: ct }, { data: me }] = await Promise.all([
+  const [{ data: walksData }, { data: balData }, { data: me }, members, status] = await Promise.all([
     supabase
       .from("walks")
-      .select("*, walker:profiles!walker_id(full_name, clabe)")
+      .select("*")
       .eq("dog_id", id)
       .order("started_at", { ascending: false })
       .limit(60),
     supabase.from("walker_balances").select("*").eq("dog_id", id),
-    supabase.from("dog_caretakers").select("user_id, status").eq("dog_id", id),
     supabase.from("dog_caretakers").select("status").eq("dog_id", id).eq("user_id", user?.id ?? "").maybeSingle(),
+    getDogMembers(supabase, id),
+    getDogStatus(supabase, id),
   ]);
-  const walks = (walksData ?? []) as unknown as WalkRow[];
-  const balances = (balData ?? []) as Balance[];
+  const walks = walksData ?? [];
+  const balances = balData ?? [];
   const isCaretaker = me?.status === "active";
-  void ct;
 
-  const status = computeDogStatus(dog, walks);
+  // Nombres de cuidadores vía get_dog_members (sin CLABE/teléfono).
   const names: Record<string, string> = {};
-  walks.forEach((w) => {
-    if (w.walker) names[w.walker_id] = w.walker.full_name;
+  members.forEach((m) => {
+    names[m.user_id] = m.full_name;
   });
+  const nameOf = (wid: string | null | undefined) =>
+    !wid ? "Cuidador" : wid === user?.id ? "Tú" : (names[wid] ?? "Cuidador");
+
+  // Solo el dueño puede leer la CLABE de sus cuidadores (para "Copiar CLABE").
   const clabes: Record<string, string | null> = {};
-  walks.forEach((w) => {
-    if (w.walker) clabes[w.walker_id] = w.walker.clabe;
-  });
-  const nameOf = (wid: string) => (wid === user?.id ? "Tú" : (names[wid] ?? "Cuidador"));
+  if (isOwner) {
+    const ids = [...new Set(walks.filter((w) => w.payment === "pending").map((w) => w.walker_id))];
+    if (ids.length > 0) {
+      const { data: profs } = await supabase.from("profiles").select("id, clabe").in("id", ids);
+      profs?.forEach((p) => {
+        clabes[p.id] = p.clabe;
+      });
+    }
+  }
 
   const thisMonth = monthKey(new Date(nowMs()));
   const spent = walks
@@ -68,7 +74,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
   const dogUrls = await signUrls(supabase, "dog-photos", [dog.photo_path]);
 
   const history = walks.filter((w) => w.status !== "cancelled");
-  const mineInProgress = status.inProgress && status.inProgress.walker_id === user?.id;
+  const mineInProgress = !!status?.active_walk?.is_mine;
 
   return (
     <>
@@ -89,14 +95,14 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
           <DogAvatar url={dog.photo_path ? dogUrls[dog.photo_path] : null} name={dog.name} size={72} />
           <div className="min-w-0 flex-1 text-sm text-stone-700">
             <p>
-              {status.inProgress
-                ? `Paseando ahora (${nameOf(status.inProgress.walker_id)})`
-                : status.lastWalk?.ended_at
-                  ? `Último paseo ${timeAgo(status.lastWalk.ended_at)}`
+              {status?.active_walk
+                ? `Paseando ahora (${nameOf(status.active_walk.walker_id)})`
+                : status?.last_walk?.ended_at
+                  ? `Último paseo ${timeAgo(status.last_walk.ended_at)}${status.last_walk.walker_id ? ` · ${nameOf(status.last_walk.walker_id)}` : ""}`
                   : "Sin paseos todavía"}
             </p>
             <p>
-              Hoy: {status.usedTodayMinutes} / {dog.max_minutes_per_day} min
+              Hoy: {status?.used_minutes_today ?? 0} / {dog.max_minutes_per_day} min
             </p>
             <p>
               {formatMoney(dog.rate_cents_per_minute)}/min · mín {dog.min_minutes} · máx{" "}
@@ -107,11 +113,11 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
         {dog.notes && <p className="rounded-xl bg-stone-50 p-3 text-sm">{dog.notes}</p>}
 
         {mineInProgress ? (
-          <Link href={`/paseo/${status.inProgress!.id}`} className="btn-primary w-full">
+          <Link href={`/paseo/${status!.active_walk!.id}`} className="btn-primary w-full">
             Continuar paseo en curso
           </Link>
         ) : isCaretaker ? (
-          status.canWalk ? (
+          status?.can_walk ? (
             <Link href={`/paseo/nuevo?perro=${id}`} className="btn-primary w-full">
               🐕 Iniciar paseo
             </Link>
@@ -120,7 +126,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
               <button className="btn-primary w-full" disabled>
                 Iniciar paseo
               </button>
-              <p className="mt-1 text-center text-sm text-amber-700">{status.reason}</p>
+              <p className="mt-1 text-center text-sm text-amber-700">{status?.reason ?? "Estado no disponible"}</p>
             </div>
           )
         ) : isOwner ? (

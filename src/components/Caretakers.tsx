@@ -6,7 +6,14 @@ import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
 import { Badge, ErrorBox } from "@/components/ui";
-import type { Caretaker } from "@/lib/types";
+import type { CaretakerStatus } from "@/lib/types";
+
+export interface CaretakerRow {
+  user_id: string;
+  full_name: string;
+  status: CaretakerStatus;
+  phone: string | null;
+}
 
 export interface InvitationRow {
   token: string;
@@ -21,7 +28,7 @@ export default function Caretakers({
 }: {
   dogId: string;
   dogName: string;
-  caretakers: Caretaker[];
+  caretakers: CaretakerRow[];
   invitations: InvitationRow[];
 }) {
   const router = useRouter();
@@ -47,14 +54,10 @@ export default function Caretakers({
     setBusy(true);
     setError(null);
     setMsg(null);
-    const { data, error } = await createClient()
-      .from("invitations")
-      .insert({ dog_id: dogId })
-      .select("token")
-      .single();
+    const { data, error } = await createClient().rpc("create_invitation", { p_dog: dogId });
     setBusy(false);
-    if (error) return setError(friendlyError(error));
-    await share(data.token as string, true);
+    if (error || !data) return setError(friendlyError(error));
+    await share(data, true);
     router.refresh();
   }
 
@@ -92,15 +95,15 @@ export default function Caretakers({
         {visible.map((c) => (
           <li key={c.user_id} className="flex items-center gap-2 py-2">
             <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{c.profile?.full_name ?? "Cuidador"}</div>
-              {c.profile?.phone && <div className="text-xs text-stone-500">{c.profile.phone}</div>}
+              <div className="truncate font-medium">{c.full_name}</div>
+              {c.phone && <div className="text-xs text-stone-500">{c.phone}</div>}
             </div>
             <Badge tone={c.status === "active" ? "green" : "amber"}>
               {c.status === "active" ? "Activo" : "Invitado"}
             </Badge>
             <button
               className="btn-secondary btn-sm"
-              onClick={() => remove(c.user_id, c.profile?.full_name ?? "este cuidador")}
+              onClick={() => remove(c.user_id, c.full_name)}
             >
               Quitar
             </button>

@@ -1,11 +1,18 @@
 const MAP: [RegExp, (m: string) => string][] = [
+  [/NOT_AUTHENTICATED/, () => "Tu sesión expiró. Vuelve a iniciar sesión."],
+  [/PHOTO_REQUIRED/, () => "Falta la foto del perro."],
   [/DOG_NOT_FOUND/, () => "No encontramos a este perro."],
   [/NOT_A_CARETAKER/, () => "No eres cuidador activo de este perro."],
+  [/NOT_A_MEMBER/, () => "No perteneces al grupo de este perro."],
+  [/NOT_OWNER/, () => "Solo el dueño del perro puede hacer esto."],
+  [/WALK_IN_PROGRESS/, () => "Ya hay un paseo en curso para este perro."],
   [
     /COOLDOWN_ACTIVE until (\S+ ?\S*)/,
     (m) => {
       const raw = m.match(/COOLDOWN_ACTIVE until (.+)/)?.[1]?.trim();
-      const d = raw ? new Date(raw.replace(" ", "T")) : null;
+      // Postgres: "2026-12-01 08:36:14.458622+00" -> ISO con offset completo
+      const iso = raw?.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00").replace(/(\.\d{3})\d+/, "$1");
+      const d = iso ? new Date(iso) : null;
       if (d && !isNaN(d.getTime())) {
         const t = new Intl.DateTimeFormat("es-MX", {
           timeZone: "America/Mexico_City",
@@ -22,11 +29,13 @@ const MAP: [RegExp, (m: string) => string][] = [
   [/DAILY_LIMIT_REACHED/, () => "Este perro ya alcanzó su límite de paseo de hoy."],
   [/WALK_NOT_FOUND/, () => "No encontramos ese paseo en curso."],
   [/CANNOT_MARK_PAID/, () => "No se pudo marcar como pagado."],
-  [/INVITATION_(NOT_FOUND|INVALID)/i, () => "La invitación no es válida."],
-  [/INVITATION_EXPIRED/i, () => "La invitación expiró. Pide una nueva al dueño."],
-  [/INVITATION_USED|ALREADY_USED/i, () => "Esta invitación ya fue usada."],
-  [/ALREADY_OWNER/i, () => "Ya eres el dueño de este perro."],
-  [/duplicate key|unique constraint|walks_one_active_per_dog|23505/i, () => "Ya hay un paseo en curso para este perro."],
+  [/INVITATION_NOT_FOUND/, () => "La invitación no es válida."],
+  [/INVITATION_EXPIRED/, () => "La invitación expiró. Pide una nueva al dueño."],
+  [/INVITATION_USED/, () => "Esta invitación ya fue usada."],
+  [/OWNER_CANNOT_ACCEPT/, () => "Eres el dueño de este perro: no puedes aceptar tu propia invitación."],
+  [/walks_one_active_per_dog|23505/i, () => "Ya hay un paseo en curso para este perro."],
+  [/Payload too large|exceeded the maximum allowed size|too large/i, () => "La foto es demasiado grande (máx. 5 MB)."],
+  [/mime type|not supported/i, () => "Formato de foto no permitido (usa JPG, PNG o WebP)."],
   [/clabe/i, () => "La CLABE debe tener exactamente 18 dígitos."],
   [/row-level security|permission denied|42501/i, () => "No tienes permiso para hacer esto."],
   [/Failed to fetch|NetworkError|Load failed/i, () => "Sin conexión. Revisa tu internet e inténtalo de nuevo."],

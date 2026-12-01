@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError, geoErrorMessage } from "@/lib/errors";
-import { uploadPhoto } from "@/lib/photos";
+import { uploadPhoto, walkPhotoPath } from "@/lib/photos";
+import { clearPending, loadPending, savePending, type PendingPoint } from "@/lib/pending-points";
 import { haversine } from "@/lib/geo";
 import {
   formatDistance,
@@ -21,13 +22,6 @@ type Phase = "loading" | "tracking" | "photo" | "sending" | "done";
 interface Pt {
   lat: number;
   lng: number;
-}
-interface Row {
-  walk_id: string;
-  recorded_at: string;
-  lat: number;
-  lng: number;
-  accuracy_m: number;
 }
 
 const MAX_ACCURACY = 50;
@@ -49,7 +43,7 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
 
   const distRef = useRef(0);
   const lastRef = useRef<Pt | null>(null);
-  const bufferRef = useRef<Row[]>([]);
+  const bufferRef = useRef<PendingPoint[]>([]);
 
   // Carga / recuperación del paseo en curso
   useEffect(() => {
@@ -65,9 +59,19 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
       }
       const [{ data: d }, { data: pts }] = await Promise.all([
         supabase.from("dogs").select("*").eq("id", w.dog_id).maybeSingle(),
-        supabase.from("walk_points").select("lat, lng").eq("walk_id", id).order("recorded_at"),
+        supabase.from("walk_points").select("lat, lng, recorded_at").eq("walk_id", id).order("recorded_at"),
       ]);
-      const list = (pts ?? []) as Pt[];
+      // Recupera puntos que no alcanzaron a enviarse (guardados en localStorage) y se reenvían.
+      const stored = loadPending(id);
+      bufferRef.current = stored;
+      const known = new Set((pts ?? []).map((p) => new Date(p.recorded_at).getTime()));
+      const merged = [
+        ...(pts ?? []).map((p) => ({ lat: p.lat, lng: p.lng, t: new Date(p.recorded_at).getTime() })),
+        ...stored
+          .filter((p) => !known.has(new Date(p.recorded_at).getTime()))
+          .map((p) => ({ lat: p.lat, lng: p.lng, t: new Date(p.recorded_at).getTime() })),
+      ].sort((a, b) => a.t - b.t);
+      const list: Pt[] = merged.map((p) => ({ lat: p.lat, lng: p.lng }));
       let dist = 0;
       for (let i = 1; i < list.length; i++) dist += haversine(list[i - 1], list[i]);
       distRef.current = dist;
@@ -95,7 +99,22 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
       .from("walk_points")
       .upsert(rows, { onConflict: "walk_id,recorded_at", ignoreDuplicates: true });
     if (error) bufferRef.current = [...rows, ...bufferRef.current];
-  }, []);
+    savePending(id, bufferRef.current);
+  }, [id]);
+
+  // Al volver la conexión, reenviar lo pendiente.
+  useEffect(() => {
+    const onOnline = () => void flush();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [flush]);
+
+  // Reintento inmediato de lo recuperado de localStorage.
+  useEffect(() => {
+    if (phase === "tracking") void flush();
+    // solo al entrar en tracking por primera vez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === "tracking"]);
 
   // GPS
   const active = phase === "tracking" || phase === "photo" || phase === "sending";
@@ -126,6 +145,7 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
           lng: p.lng,
           accuracy_m: pos.coords.accuracy,
         });
+        savePending(id, bufferRef.current);
       },
       (err) => setGpsError(geoErrorMessage(err.code)),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
@@ -176,17 +196,21 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
     setPhase("sending");
     try {
       const supabase = createClient();
-      const folder = walk.start_photo_path.substring(0, walk.start_photo_path.lastIndexOf("/"));
-      const path = `${folder}/end.jpg`;
+      // Misma carpeta que la foto inicial: {dog_id}/{walk_folder}/end.jpg
+      const folder = walk.start_photo_path.split("/")[1];
+      const path = walkPhotoPath(walk.dog_id, folder, "end");
       await uploadPhoto(supabase, "walk-photos", path, file);
       await flush();
+      if (bufferRef.current.length > 0)
+        throw new Error("Failed to fetch"); // puntos sin enviar: no cerrar el paseo sin su ruta
       const { data, error } = await supabase.rpc("end_walk", {
         p_walk: walk.id,
         p_photo_path: path,
         p_distance_m: Math.round(distRef.current),
       });
       if (error) throw error;
-      setResult((Array.isArray(data) ? data[0] : data) as Walk);
+      clearPending(walk.id);
+      setResult(data);
       setPhase("done");
     } catch (err) {
       setError(friendlyError(err));
@@ -199,6 +223,7 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
     setError(null);
     const { error } = await createClient().rpc("cancel_walk", { p_walk: walk.id });
     if (error) return setError(friendlyError(error));
+    clearPending(walk.id);
     router.replace(`/perros/${walk.dog_id}`);
     router.refresh();
   }

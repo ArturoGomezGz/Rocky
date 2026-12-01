@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { signUrls } from "@/lib/status";
+import { getDogMembers, signUrls } from "@/lib/status";
 import { formatDateTime, formatDistance, formatDuration, formatMoney } from "@/lib/format";
 import { Badge, PageHeader } from "@/components/ui";
 import RouteMapLoader from "@/components/map/RouteMapLoader";
-import type { Walk, WalkPoint } from "@/lib/types";
 
 export const metadata = { title: "Detalle del paseo" };
 
@@ -13,20 +12,19 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
   const supabase = await createClient();
   const { data } = await supabase
     .from("walks")
-    .select("*, walker:profiles!walker_id(full_name), dog:dogs(name)")
+    .select("*, dog:dogs(name)")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
-  const walk = data as unknown as Walk & {
-    walker: { full_name: string } | null;
-    dog: { name: string } | null;
-  };
+  const walk = data;
+  const members = await getDogMembers(supabase, walk.dog_id);
+  const walkerName = members.find((m) => m.user_id === walk.walker_id)?.full_name ?? null;
   const { data: pts } = await supabase
     .from("walk_points")
     .select("lat, lng, recorded_at")
     .eq("walk_id", id)
     .order("recorded_at");
-  const points = (pts ?? []) as Pick<WalkPoint, "lat" | "lng">[];
+  const points = pts ?? [];
   const urls = await signUrls(supabase, "walk-photos", [walk.start_photo_path, walk.end_photo_path]);
 
   return (
@@ -34,7 +32,7 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
       <PageHeader title={`Paseo de ${walk.dog?.name ?? "perro"}`} back={`/perros/${walk.dog_id}`} />
       <div className="space-y-4">
         <section className="card grid grid-cols-2 gap-3 text-sm">
-          <Info label="Cuidador" value={walk.walker?.full_name ?? "—"} />
+          <Info label="Cuidador" value={walkerName ?? "—"} />
           <Info label="Inicio" value={formatDateTime(walk.started_at)} />
           <Info label="Duración" value={walk.duration_seconds != null ? formatDuration(walk.duration_seconds) : "En curso"} />
           <Info label="Distancia" value={formatDistance(walk.distance_m)} />

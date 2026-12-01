@@ -2,7 +2,6 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { Badge, PageHeader } from "@/components/ui";
-import type { Balance } from "@/lib/types";
 
 export const metadata = { title: "Mis ganancias" };
 
@@ -22,16 +21,10 @@ export default async function GananciasPage() {
       .order("started_at", { ascending: false })
       .limit(30),
   ]);
-  const balances = (bal ?? []) as unknown as (Balance & { dog: { name: string } | null })[];
-  const pending = balances.reduce((s, b) => s + b.pending_cents, 0);
-  const paid = balances.reduce((s, b) => s + b.paid_cents, 0);
-  const walks = (recent ?? []) as unknown as {
-    id: string;
-    started_at: string;
-    amount_cents: number | null;
-    payment: string | null;
-    dog: { name: string } | null;
-  }[];
+  const balances = bal ?? [];
+  const pending = balances.reduce((s, b) => s + (b.pending_cents ?? 0), 0);
+  const paid = balances.reduce((s, b) => s + (b.paid_cents ?? 0), 0);
+  const walks = recent ?? [];
 
   return (
     <>

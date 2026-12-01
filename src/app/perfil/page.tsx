@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { needsProfile } from "@/lib/profile";
 import { friendlyError } from "@/lib/errors";
 import { ErrorBox, PageHeader } from "@/components/ui";
 import BottomNav from "@/components/BottomNav";
@@ -36,10 +37,13 @@ function ProfileForm() {
         .eq("id", user.id)
         .maybeSingle();
       if (data) {
-        setFullName(data.full_name ?? "");
+        const incomplete = needsProfile(data.full_name, user);
+        // Si el nombre sigue siendo el correo por defecto, lo dejamos vacío para que lo escriban.
+        setFullName(incomplete ? "" : data.full_name);
         setPhone(data.phone ?? "");
         setClabe(data.clabe ?? "");
-        setAdult(true);
+        setAdult(!incomplete);
+        setIsNew(incomplete);
       } else setIsNew(true);
       setLoading(false);
     })();
@@ -67,12 +71,20 @@ function ProfileForm() {
       router.push("/login");
       return;
     }
-    const { error } = await supabase.from("profiles").upsert({
-      id: user.id,
-      full_name: fullName.trim(),
-      phone: phone.trim() || null,
-      clabe: cl || null,
-    });
+    // El perfil ya existe (lo crea un trigger al registrarse): solo se actualiza.
+    const { data: updated, error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName.trim(),
+        phone: phone.trim() || null,
+        clabe: cl || null,
+      })
+      .eq("id", user.id)
+      .select("id");
+    if (!error && (!updated || updated.length === 0)) {
+      setSaving(false);
+      return setError("No encontramos tu perfil. Cierra sesión y vuelve a entrar.");
+    }
     setSaving(false);
     if (error) return setError(friendlyError(error));
     setOk(true);

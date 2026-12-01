@@ -1,6 +1,7 @@
 import BottomNav from "@/components/BottomNav";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { needsProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,10 +13,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id")
+    .select("full_name")
     .eq("id", user.id)
     .maybeSingle();
-  if (!profile) {
+  if (!profile || needsProfile(profile.full_name, user)) {
     const path = (await headers()).get("x-next-path") ?? "/";
     redirect(`/perfil?next=${encodeURIComponent(path)}`);
   }
