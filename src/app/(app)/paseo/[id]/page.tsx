@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, PartyPopper, PawPrint } from "lucide-react";
+import { Camera, Loader2, PartyPopper, PawPrint, RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError, geoErrorMessage } from "@/lib/errors";
@@ -19,7 +19,7 @@ import { ErrorBox, PageHeader } from "@/components/ui";
 import RouteMapLoader from "@/components/map/RouteMapLoader";
 import type { Dog, Walk } from "@/lib/types";
 
-type Phase = "loading" | "tracking" | "photo" | "sending" | "done";
+type Phase = "loading" | "tracking" | "sending" | "done";
 interface Pt {
   lat: number;
   lng: number;
@@ -41,10 +41,12 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
   const [now, setNow] = useState(nowMs);
   const [error, setError] = useState<string | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [failedFile, setFailedFile] = useState<File | null>(null);
 
   const distRef = useRef(0);
   const lastRef = useRef<Pt | null>(null);
   const bufferRef = useRef<PendingPoint[]>([]);
+  const endInputRef = useRef<HTMLInputElement>(null);
 
   // Carga / recuperación del paseo en curso
   useEffect(() => {
@@ -118,7 +120,7 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
   }, [phase === "tracking"]);
 
   // GPS
-  const active = phase === "tracking" || phase === "photo" || phase === "sending";
+  const active = phase === "tracking" || phase === "sending";
   useEffect(() => {
     if (!active) return;
     if (!("geolocation" in navigator)) {
@@ -189,11 +191,10 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
     };
   }, [active]);
 
-  async function onEndPhoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !walk) return;
+  async function finish(file: File) {
+    if (!walk) return;
     setError(null);
+    setFailedFile(null);
     setPhase("sending");
     try {
       const supabase = createClient();
@@ -215,8 +216,16 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
       setPhase("done");
     } catch (err) {
       setError(friendlyError(err));
-      setPhase("photo");
+      setFailedFile(file); // se conserva la foto para reintentar
+      setPhase("tracking");
     }
+  }
+
+  function onEndPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return; // cámara cancelada
+    void finish(file);
   }
 
   async function cancel() {
@@ -303,45 +312,37 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
 
         <ErrorBox message={error} />
 
+        <input
+          ref={endInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={onEndPhoto}
+          data-testid="end-photo"
+        />
+        {phase === "sending" && (
+          <button className="btn-danger w-full" disabled>
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden />
+            Guardando paseo…
+          </button>
+        )}
         {phase === "tracking" && (
           <>
-            <button className="btn-danger w-full" onClick={() => setPhase("photo")}>
+            {error && failedFile && (
+              <button className="btn-primary w-full" onClick={() => finish(failedFile)}>
+                <RotateCw className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+                Reintentar con la misma foto
+              </button>
+            )}
+            <button className="btn-danger w-full" onClick={() => endInputRef.current?.click()}>
+              <Camera className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
               Terminar paseo
             </button>
             <button className="btn-secondary w-full" onClick={cancel}>
               Cancelar paseo
             </button>
           </>
-        )}
-        {(phase === "photo" || phase === "sending") && (
-          <div className="card space-y-3 text-center">
-            <h2 className="font-semibold">Toma la foto final del perro</h2>
-            <label
-              className={`btn-primary w-full cursor-pointer ${phase === "sending" ? "pointer-events-none opacity-50" : ""}`}
-            >
-              {phase === "sending" ? (
-                "Guardando paseo…"
-              ) : (
-                <>
-                  <Camera className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
-                  Abrir cámara y terminar
-                </>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={onEndPhoto}
-                disabled={phase === "sending"}
-              />
-            </label>
-            {phase === "photo" && (
-              <button className="btn-secondary btn-sm" onClick={() => setPhase("tracking")}>
-                Seguir paseando
-              </button>
-            )}
-          </div>
         )}
       </div>
     </>

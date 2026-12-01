@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { Check, Copy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
+import { payWalks } from "@/lib/photos";
+import ProofPicker from "@/components/ProofPicker";
 import { formatMoney } from "@/lib/format";
 import { ErrorBox } from "@/components/ui";
 
 export interface PendingItem {
   id: string;
+  dogId: string;
   dogName: string;
   date: string;
   cents: number;
@@ -41,6 +44,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 
 export default function PayPanel({
   walkId,
+  dogId,
   walkerName,
   clabe,
   amountCents,
@@ -49,6 +53,7 @@ export default function PayPanel({
   totalConcept,
 }: {
   walkId: string;
+  dogId: string;
   walkerName: string;
   clabe: string | null;
   amountCents: number;
@@ -59,22 +64,22 @@ export default function PayPanel({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [proof, setProof] = useState<File | null>(null);
+  const [folder] = useState(() => crypto.randomUUID());
   const totalCents = amountCents + others.reduce((s, o) => s + o.cents, 0);
   const pesos = (c: number) => (c / 100).toFixed(2);
 
-  async function markPaid(ids: string[], message: string) {
+  async function markPaid(items: { id: string; dogId: string }[], message: string) {
     if (!confirm(message)) return;
     setBusy(true);
     setError(null);
-    const supabase = createClient();
-    for (const id of ids) {
-      const { error } = await supabase.rpc("mark_walk_paid", { p_walk: id });
-      if (error) {
-        setBusy(false);
-        setError(friendlyError(error));
-        router.refresh();
-        return;
-      }
+    try {
+      await payWalks(createClient(), items, proof, folder);
+    } catch (err) {
+      setBusy(false);
+      setError(friendlyError(err));
+      router.refresh();
+      return;
     }
     setBusy(false);
     router.refresh();
@@ -116,11 +121,14 @@ export default function PayPanel({
           <CopyButton value={concept} label="Copiar concepto" />
         </div>
 
+        <ProofPicker file={proof} onChange={setProof} disabled={busy} />
+        <p className="hint">Se adjunta al marcar pagado y lo verá el cuidador.</p>
+
         <button
           type="button"
           className="btn-primary w-full"
           disabled={busy}
-          onClick={() => markPaid([walkId], "¿Confirmas que ya pagaste este paseo por SPEI?")}
+          onClick={() => markPaid([{ id: walkId, dogId }], "¿Confirmas que ya pagaste este paseo por SPEI?")}
         >
           <Check size={18} aria-hidden /> Marcar pagado
         </button>
@@ -155,7 +163,7 @@ export default function PayPanel({
             disabled={busy}
             onClick={() =>
               markPaid(
-                [walkId, ...others.map((o) => o.id)],
+                [{ id: walkId, dogId }, ...others.map((o) => ({ id: o.id, dogId: o.dogId }))],
                 `¿Confirmas que ya pagaste ${formatMoney(totalCents)} por ${others.length + 1} paseos?`,
               )
             }

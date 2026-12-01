@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Paperclip } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { signUrls } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Mis ganancias" };
@@ -15,7 +17,7 @@ export default async function GananciasPage() {
     supabase.from("walker_balances").select("*, dog:dogs(name)").eq("walker_id", uid),
     supabase
       .from("walks")
-      .select("id, started_at, amount_cents, payment, dog:dogs(name)")
+      .select("id, started_at, amount_cents, payment, payment_proof_path, dog:dogs(name)")
       .eq("walker_id", uid)
       .eq("status", "completed")
       .order("started_at", { ascending: false })
@@ -25,6 +27,7 @@ export default async function GananciasPage() {
   const pending = balances.reduce((s, b) => s + (b.pending_cents ?? 0), 0);
   const paid = balances.reduce((s, b) => s + (b.paid_cents ?? 0), 0);
   const walks = recent ?? [];
+  const proofUrls = await signUrls(supabase, "payment-proofs", walks.map((w) => w.payment_proof_path));
 
   return (
     <>
@@ -67,8 +70,8 @@ export default async function GananciasPage() {
         ) : (
           <ul className="space-y-2">
             {walks.map((w) => (
-              <li key={w.id}>
-                <Link href={`/paseos/${w.id}`} className="card flex items-center gap-3 text-sm">
+              <li key={w.id} className="card">
+                <Link href={`/paseos/${w.id}`} className="flex items-center gap-3 text-sm">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{w.dog?.name ?? "Perro"}</span>
                     <span className="block whitespace-nowrap text-xs text-stone-500">{formatDateTime(w.started_at)}</span>
@@ -82,6 +85,17 @@ export default async function GananciasPage() {
                     </span>
                   </span>
                 </Link>
+                {w.payment_proof_path && proofUrls[w.payment_proof_path] && (
+                  <a
+                    href={proofUrls[w.payment_proof_path]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand underline"
+                  >
+                    <Paperclip className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+                    Comprobante
+                  </a>
+                )}
               </li>
             ))}
           </ul>

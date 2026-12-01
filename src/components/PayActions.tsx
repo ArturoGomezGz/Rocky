@@ -5,17 +5,23 @@ import { useRouter } from "next/navigation";
 import { Check, Copy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
+import { payWalks } from "@/lib/photos";
+import ProofPicker from "@/components/ProofPicker";
 
 export default function PayActions({
   walkId,
+  dogId,
   clabe,
 }: {
   walkId: string;
+  dogId: string;
   clabe: string | null;
 }) {
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [proof, setProof] = useState<File | null>(null);
+  const [folder] = useState(() => crypto.randomUUID());
 
   async function copy() {
     if (!clabe) return setMsg("El cuidador aún no registra su CLABE.");
@@ -30,14 +36,22 @@ export default function PayActions({
   async function paid() {
     if (!confirm("¿Confirmas que ya pagaste este paseo por SPEI?")) return;
     setBusy(true);
-    const { error } = await createClient().rpc("mark_walk_paid", { p_walk: walkId });
+    setMsg(null);
+    try {
+      await payWalks(createClient(), [{ id: walkId, dogId }], proof, folder);
+    } catch (err) {
+      setBusy(false);
+      return setMsg(friendlyError(err));
+    }
     setBusy(false);
-    if (error) return setMsg(friendlyError(error));
     router.refresh();
   }
 
   return (
     <div className="mt-2">
+      <div className="mb-2">
+        <ProofPicker file={proof} onChange={setProof} disabled={busy} />
+      </div>
       <div className="flex flex-wrap gap-2">
         <button className="btn-secondary btn-sm flex-1 whitespace-nowrap" onClick={copy}>
           <Copy className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />

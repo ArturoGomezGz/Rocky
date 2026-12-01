@@ -249,6 +249,7 @@ export type Database = {
           id: string
           paid_at: string | null
           payment: Database["public"]["Enums"]["payment_status"] | null
+          payment_proof_path: string | null
           rate_snapshot: number | null
           start_photo_path: string
           started_at: string
@@ -266,6 +267,7 @@ export type Database = {
           id?: string
           paid_at?: string | null
           payment?: Database["public"]["Enums"]["payment_status"] | null
+          payment_proof_path?: string | null
           rate_snapshot?: number | null
           start_photo_path: string
           started_at?: string
@@ -283,6 +285,7 @@ export type Database = {
           id?: string
           paid_at?: string | null
           payment?: Database["public"]["Enums"]["payment_status"] | null
+          payment_proof_path?: string | null
           rate_snapshot?: number | null
           start_photo_path?: string
           started_at?: string
@@ -349,6 +352,7 @@ export type Database = {
           id: string
           paid_at: string | null
           payment: Database["public"]["Enums"]["payment_status"] | null
+          payment_proof_path: string | null
           rate_snapshot: number | null
           start_photo_path: string
           started_at: string
@@ -376,6 +380,7 @@ export type Database = {
           id: string
           paid_at: string | null
           payment: Database["public"]["Enums"]["payment_status"] | null
+          payment_proof_path: string | null
           rate_snapshot: number | null
           start_photo_path: string
           started_at: string
@@ -399,7 +404,14 @@ export type Database = {
         }[]
       }
       get_dog_status: { Args: { p_dog: string }; Returns: Json }
-      mark_walk_paid: { Args: { p_walk: string }; Returns: undefined }
+      mark_walk_paid: {
+        Args: { p_proof_path?: string; p_walk: string }
+        Returns: undefined
+      }
+      mark_walks_paid: {
+        Args: { p_proof_path?: string; p_walks: string[] }
+        Returns: number
+      }
       prune_push_subscriptions: {
         Args: { p_endpoints: string[]; p_secret: string }
         Returns: number
@@ -421,6 +433,7 @@ export type Database = {
           id: string
           paid_at: string | null
           payment: Database["public"]["Enums"]["payment_status"] | null
+          payment_proof_path: string | null
           rate_snapshot: number | null
           start_photo_path: string
           started_at: string

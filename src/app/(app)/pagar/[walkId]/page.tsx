@@ -57,7 +57,7 @@ export default async function PagarPage({ params }: { params: Promise<{ walkId: 
 
   const { data: rest } = await supabase
     .from("walks")
-    .select("id, amount_cents, ended_at, started_at, dog:dogs(name, owner_id)")
+    .select("id, dog_id, amount_cents, ended_at, started_at, dog:dogs(name, owner_id)")
     .eq("walker_id", walk.walker_id)
     .eq("status", "completed")
     .eq("payment", "pending")
@@ -67,6 +67,7 @@ export default async function PagarPage({ params }: { params: Promise<{ walkId: 
     .filter((w) => w.dog?.owner_id === user?.id)
     .map((w) => ({
       id: w.id,
+      dogId: w.dog_id,
       dogName: w.dog?.name ?? "Perro",
       date: shortDate(w.ended_at ?? w.started_at),
       cents: w.amount_cents ?? 0,
@@ -78,6 +79,7 @@ export default async function PagarPage({ params }: { params: Promise<{ walkId: 
       <PageHeader title="Pagar paseo" back={`/paseos/${walkId}`} />
       <PayPanel
         walkId={walkId}
+        dogId={walk.dog_id}
         walkerName={walkerName}
         clabe={walker?.clabe ?? null}
         amountCents={walk.amount_cents ?? 0}

@@ -29,6 +29,7 @@ const MAP: [RegExp, (m: string) => string][] = [
   [/DAILY_LIMIT_REACHED/, () => "Este perro ya alcanzó su límite de paseo de hoy."],
   [/WALK_NOT_FOUND/, () => "No encontramos ese paseo en curso."],
   [/CANNOT_MARK_PAID/, () => "No se pudo marcar como pagado."],
+  [/INVALID_PROOF_PATH/, () => "El comprobante no es válido. Vuelve a adjuntarlo."],
   [/INVITATION_NOT_FOUND/, () => "La invitación no es válida."],
   [/INVITATION_EXPIRED/, () => "La invitación expiró. Pide una nueva al dueño."],
   [/INVITATION_USED/, () => "Esta invitación ya fue usada."],

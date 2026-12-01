@@ -2,7 +2,7 @@
 
 - Proyecto: `rocky-walks`, ref/id `igadprkxpgypgqnlrnnw`, región us-east-1
 - URL: https://igadprkxpgypgqnlrnnw.supabase.co
-- Migraciones: `migrations/0001`..`0009` (ya aplicadas en el proyecto).
+- Migraciones: `migrations/0001`..`0010` (ya aplicadas en el proyecto).
 
 ## Auth
 - Trigger `on_auth_user_created` crea `profiles` (full_name = metadata `full_name`, o email/teléfono).
@@ -14,7 +14,8 @@
 | `start_walk(p_dog uuid, p_photo_path text)` | walks | NOT_AUTHENTICATED, PHOTO_REQUIRED, DOG_NOT_FOUND, NOT_A_CARETAKER, WALK_IN_PROGRESS, `COOLDOWN_ACTIVE until <timestamptz>`, DAILY_LIMIT_REACHED |
 | `end_walk(p_walk uuid, p_photo_path text, p_distance_m int)` | walks | NOT_AUTHENTICATED, PHOTO_REQUIRED, WALK_NOT_FOUND |
 | `cancel_walk(p_walk uuid)` | walks | NOT_AUTHENTICATED, WALK_NOT_FOUND (solo el paseador, en curso) |
-| `mark_walk_paid(p_walk uuid)` | void | NOT_AUTHENTICATED, CANNOT_MARK_PAID (no dueño / no pendiente) |
+| `mark_walk_paid(p_walk uuid, p_proof_path text default null)` | void | NOT_AUTHENTICATED, CANNOT_MARK_PAID (no dueño / no pendiente), INVALID_PROOF_PATH |
+| `mark_walks_paid(p_walks uuid[], p_proof_path text default null)` | int (paseos pagados) | igual; atómico (si uno falla se revierte todo). Con comprobante, todos los paseos deben ser del mismo perro |
 | `create_invitation(p_dog uuid)` | uuid token | NOT_AUTHENTICATED, NOT_OWNER |
 | `accept_invitation(p_token uuid)` | uuid dog_id | NOT_AUTHENTICATED, INVITATION_NOT_FOUND, INVITATION_USED, INVITATION_EXPIRED, OWNER_CANNOT_ACCEPT |
 | `get_dog_status(p_dog uuid)` | jsonb | NOT_AUTHENTICATED, NOT_A_MEMBER, DOG_NOT_FOUND |
@@ -29,9 +30,12 @@ cooldown_active, used_minutes_today, remaining_minutes_today (America/Mexico_Cit
 Invitaciones: el dueño puede usar `create_invitation` o insertar en `invitations` directo (RLS). Un token es de un solo uso y expira a los 7 días.
 Solo cuidadores activos pasean; el dueño no. Escrituras en `walks` solo vía RPC. Helpers de RLS viven en el schema `private`.
 
-## Storage (buckets privados, 5 MB, jpeg/png/webp)
+## Storage (buckets privados, 5 MB)
 - `walk-photos`: `{dog_id}/{walk_id}/start.jpg|end.jpg`. Lectura e inserción: miembros del perro.
 - `dog-photos`: `{dog_id}/<archivo>`. Lectura: miembros. Escritura/borrado: dueño.
+- `payment-proofs` (jpeg/png/webp/pdf, 0010): `{dog_id}/{uuid}/comprobante.jpg|pdf`. Subir y borrar: solo el dueño del perro. Leer: el dueño y el cuidador (`walks.walker_id`) de un paseo cuyo `payment_proof_path` sea ese archivo (`private.can_read_proof`). Las RPCs de pago validan que la ruta empiece con el `dog_id` de los paseos y que el objeto exista. `walks.payment_proof_path` guarda la ruta.
+- Aviso push al pagar (`private.notify_paid`, llamado desde `mark_walks_paid`): "Te pagaron $X por pasear a <perro>" (indica si incluye comprobante); una sola notificación por cuidador con el total; abre `/paseos/<id>` (o `/ganancias` si fueron varios).
+- No hay política de borrado en `walk-photos`: las fotos de paseos no se pueden borrar desde el cliente (ni por SQL: `storage.protect_delete`).
 - El primer segmento de la ruta debe ser el `dog_id`. Usar URLs firmadas (`createSignedUrl`).
 
 ## Notificaciones push (0007-0009)

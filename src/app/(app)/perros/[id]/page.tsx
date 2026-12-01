@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Dog as DogIcon } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getDogMembers, getDogStatus, signUrls } from "@/lib/status";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/format";
 import { Badge, DogAvatar, PageHeader, Thumb } from "@/components/ui";
 import PayActions from "@/components/PayActions";
+import StartWalkButton from "@/components/StartWalkButton";
 
 export default async function DogPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -73,6 +74,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
     walks.flatMap((w) => [w.start_photo_path, w.end_photo_path]),
   );
   const dogUrls = await signUrls(supabase, "dog-photos", [dog.photo_path]);
+  const proofUrls = await signUrls(supabase, "payment-proofs", walks.map((w) => w.payment_proof_path));
 
   const history = walks.filter((w) => w.status !== "cancelled");
   const mineInProgress = !!status?.active_walk?.is_mine;
@@ -119,10 +121,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
           </Link>
         ) : isCaretaker ? (
           status?.can_walk ? (
-            <Link href={`/paseo/nuevo?perro=${id}`} className="btn-primary w-full">
-              <DogIcon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
-              Iniciar paseo
-            </Link>
+            <StartWalkButton dogId={id} />
           ) : (
             <div>
               <button className="btn-primary w-full" disabled>
@@ -222,8 +221,19 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
                     </div>
                   </div>
                 </Link>
+                {w.payment_proof_path && proofUrls[w.payment_proof_path] && (
+                  <a
+                    href={proofUrls[w.payment_proof_path]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand underline"
+                  >
+                    <Paperclip className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+                    Comprobante
+                  </a>
+                )}
                 {isOwner && w.payment === "pending" && (
-                  <PayActions walkId={w.id} clabe={clabes[w.walker_id] ?? null} />
+                  <PayActions walkId={w.id} dogId={w.dog_id} clabe={clabes[w.walker_id] ?? null} />
                 )}
               </li>
             ))}

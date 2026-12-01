@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { FileText } from "lucide-react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getDogMembers, signUrls } from "@/lib/status";
 import { formatDateTime, formatDistance, formatDuration, formatMoney } from "@/lib/format";
+import { isPdfPath } from "@/lib/photos";
 import { Badge, PageHeader } from "@/components/ui";
 import RouteMapLoader from "@/components/map/RouteMapLoader";
 
@@ -32,6 +34,10 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
     .order("recorded_at");
   const points = pts ?? [];
   const urls = await signUrls(supabase, "walk-photos", [walk.start_photo_path, walk.end_photo_path]);
+
+  const proofUrl = walk.payment_proof_path
+    ? (await signUrls(supabase, "payment-proofs", [walk.payment_proof_path]))[walk.payment_proof_path]
+    : undefined;
 
   return (
     <>
@@ -75,6 +81,23 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
           <Link href={`/pagar/${walk.id}`} className="btn-primary w-full">
             Pagar este paseo
           </Link>
+        )}
+
+        {proofUrl && (
+          <section className="card space-y-2">
+            <h2 className="font-semibold">Comprobante</h2>
+            {isPdfPath(walk.payment_proof_path) ? (
+              <a href={proofUrl} target="_blank" rel="noreferrer" className="btn-secondary w-full">
+                <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+                Ver comprobante (PDF)
+              </a>
+            ) : (
+              <a href={proofUrl} target="_blank" rel="noreferrer" className="block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={proofUrl} alt="Comprobante de transferencia" className="max-h-64 w-full rounded-xl object-contain bg-stone-50" />
+              </a>
+            )}
+          </section>
         )}
 
         <section className="grid grid-cols-2 gap-3">
