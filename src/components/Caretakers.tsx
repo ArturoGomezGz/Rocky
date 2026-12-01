@@ -1,0 +1,134 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { friendlyError } from "@/lib/errors";
+import { formatDateTime } from "@/lib/format";
+import { Badge, ErrorBox } from "@/components/ui";
+import type { Caretaker } from "@/lib/types";
+
+export interface InvitationRow {
+  token: string;
+  expires_at: string;
+}
+
+export default function Caretakers({
+  dogId,
+  dogName,
+  caretakers,
+  invitations,
+}: {
+  dogId: string;
+  dogName: string;
+  caretakers: Caretaker[];
+  invitations: InvitationRow[];
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const link = (token: string) => `${window.location.origin}/invite/${token}`;
+
+  async function remove(userId: string, name: string) {
+    if (!confirm(`¿Quitar a ${name} como cuidador?`)) return;
+    setError(null);
+    const { error } = await createClient()
+      .from("dog_caretakers")
+      .update({ status: "removed" })
+      .eq("dog_id", dogId)
+      .eq("user_id", userId);
+    if (error) return setError(friendlyError(error));
+    router.refresh();
+  }
+
+  async function generate() {
+    setBusy(true);
+    setError(null);
+    setMsg(null);
+    const { data, error } = await createClient()
+      .from("invitations")
+      .insert({ dog_id: dogId })
+      .select("token")
+      .single();
+    setBusy(false);
+    if (error) return setError(friendlyError(error));
+    await share(data.token as string, true);
+    router.refresh();
+  }
+
+  async function copy(token: string) {
+    try {
+      await navigator.clipboard.writeText(link(token));
+      setMsg("Link copiado al portapapeles.");
+    } catch {
+      setMsg(link(token));
+    }
+  }
+
+  async function share(token: string, afterCreate = false) {
+    const url = link(token);
+    const text = `Te invito a pasear a ${dogName} en Rocky Walks 🐶`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "Rocky Walks", text, url });
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+      }
+    }
+    await copy(token);
+    if (afterCreate) setMsg("Link generado y copiado. Compártelo por WhatsApp o donde quieras.");
+  }
+
+  const visible = caretakers.filter((c) => c.status !== "removed");
+
+  return (
+    <section className="card space-y-3">
+      <h2 className="font-semibold">Cuidadores</h2>
+      {visible.length === 0 && <p className="text-sm text-stone-500">Aún no hay cuidadores.</p>}
+      <ul className="divide-y divide-stone-100">
+        {visible.map((c) => (
+          <li key={c.user_id} className="flex items-center gap-2 py-2">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">{c.profile?.full_name ?? "Cuidador"}</div>
+              {c.profile?.phone && <div className="text-xs text-stone-500">{c.profile.phone}</div>}
+            </div>
+            <Badge tone={c.status === "active" ? "green" : "amber"}>
+              {c.status === "active" ? "Activo" : "Invitado"}
+            </Badge>
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => remove(c.user_id, c.profile?.full_name ?? "este cuidador")}
+            >
+              Quitar
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <button className="btn-primary w-full" onClick={generate} disabled={busy}>
+        {busy ? "Generando…" : "Generar link de invitación"}
+      </button>
+      <p className="hint">El link vence en 7 días y sirve una sola vez.</p>
+      <ErrorBox message={error} />
+      {msg && <p className="break-all text-sm text-emerald-700">{msg}</p>}
+
+      {invitations.length > 0 && (
+        <div>
+          <h3 className="mb-1 text-sm font-medium text-stone-700">Invitaciones pendientes</h3>
+          <ul className="space-y-2">
+            {invitations.map((i) => (
+              <li key={i.token} className="flex items-center gap-2 text-sm">
+                <span className="flex-1 text-stone-600">Vence {formatDateTime(i.expires_at)}</span>
+                <button className="btn-secondary btn-sm" onClick={() => copy(i.token)}>Copiar</button>
+                <button className="btn-secondary btn-sm" onClick={() => share(i.token)}>Compartir</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
