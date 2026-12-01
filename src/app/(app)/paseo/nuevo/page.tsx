@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { Camera, Dog } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
@@ -66,8 +67,8 @@ function NewWalk() {
     <div className="mt-6 space-y-6 text-center">
       {phase === "intro" && (
         <>
-          <div className="text-6xl">🐕</div>
-          <h2 className="text-xl font-bold">¿Listo para pasear a {dogName || "tu perro"}?</h2>
+          <Dog className="mx-auto h-14 w-14 text-brand" strokeWidth={1.25} aria-hidden />
+          <h2 className="break-words text-xl font-bold">¿Listo para pasear a {dogName || "tu perro"}?</h2>
           <p className="text-sm text-stone-600">
             Haremos una cuenta regresiva, te pediremos una foto con el perro y su correa, y
             empezará el cronómetro y el GPS. Deja la pantalla encendida durante el paseo.
@@ -84,11 +85,18 @@ function NewWalk() {
       )}
       {(phase === "photo" || phase === "sending") && (
         <>
-          <div className="text-6xl">📸</div>
+          <Camera className="mx-auto h-14 w-14 text-brand" strokeWidth={1.25} aria-hidden />
           <h2 className="text-xl font-bold">Toma una foto con la correa puesta</h2>
           <ErrorBox message={error} />
           <label className={`btn-primary w-full cursor-pointer ${phase === "sending" ? "opacity-50 pointer-events-none" : ""}`}>
-            {phase === "sending" ? "Subiendo foto e iniciando…" : "Abrir cámara"}
+            {phase === "sending" ? (
+              "Subiendo foto e iniciando…"
+            ) : (
+              <>
+                <Camera className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+                Abrir cámara
+              </>
+            )}
             <input
               type="file"
               accept="image/*"

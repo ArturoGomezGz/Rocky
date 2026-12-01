@@ -96,14 +96,14 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <div className="card flex items-center gap-4">
+      <div className="card flex flex-wrap items-center gap-4">
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="Foto" className="h-20 w-20 rounded-full object-cover" />
+          <img src={preview} alt="Foto" className="h-20 w-20 shrink-0 rounded-full object-cover" />
         ) : (
           <DogAvatar name={name || "Perro"} size={80} />
         )}
-        <label className="btn-secondary btn-sm cursor-pointer">
+        <label className="btn-secondary btn-sm cursor-pointer whitespace-nowrap">
           {preview ? "Cambiar foto" : "Subir foto"}
           <input
             type="file"
@@ -145,7 +145,7 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
           <input id="rate" required inputMode="decimal" className="input" value={rate} onChange={(e) => setRate(e.target.value)} />
           <p className="hint">Ej. 2 = $2.00 por minuto. Se guarda en centavos.</p>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
           <Num id="min" label="Mínimo para cobrar (min)" value={minMin} set={setMinMin} />
           <Num id="maxw" label="Máx. por paseo (min)" value={maxWalk} set={setMaxWalk} />
           <Num id="maxd" label="Máx. por día (min)" value={maxDay} set={setMaxDay} />
@@ -169,7 +169,7 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
 
 function Num({ id, label, value, set }: { id: string; label: string; value: string; set: (v: string) => void }) {
   return (
-    <div>
+    <div className="min-w-0">
       <label className="label" htmlFor={id}>{label}</label>
       <input id={id} required type="number" min={0} inputMode="numeric" className="input" value={value} onChange={(e) => set(e.target.value)} />
     </div>

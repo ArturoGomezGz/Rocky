@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { Mail, PawPrint } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
@@ -35,10 +36,10 @@ function LoginForm() {
   if (sent)
     return (
       <div className="card text-center">
-        <div className="text-4xl">📬</div>
+        <Mail className="mx-auto h-10 w-10 text-brand" strokeWidth={1.25} aria-hidden />
         <h2 className="mt-2 text-lg font-semibold">Revisa tu correo</h2>
         <p className="mt-1 text-sm text-stone-600">
-          Te enviamos un enlace a <b>{email}</b>. Ábrelo en este mismo dispositivo para entrar.
+          Te enviamos un enlace a <b className="break-all">{email}</b>. Ábrelo en este mismo dispositivo para entrar.
         </p>
         <button className="btn-secondary btn-sm mt-4" onClick={() => setSent(false)}>
           Usar otro correo
@@ -76,7 +77,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
       <div className="mb-6 text-center">
-        <div className="text-6xl">🐾</div>
+        <PawPrint className="mx-auto h-14 w-14 text-brand" strokeWidth={1.25} aria-hidden />
         <h1 className="mt-2 text-3xl font-bold text-brand">Rocky Walks</h1>
         <p className="mt-1 text-stone-600">Pasea al perro de un vecino y gana un poco.</p>
       </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Dog as DogIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getDogMembers, getDogStatus, signUrls } from "@/lib/status";
@@ -83,7 +84,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
         back="/"
         right={
           isOwner ? (
-            <Link href={`/perros/${id}/ajustes`} className="btn-secondary btn-sm">
+            <Link href={`/perros/${id}/ajustes`} className="btn-secondary btn-sm whitespace-nowrap">
               Ajustes
             </Link>
           ) : undefined
@@ -93,7 +94,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
       <section className="card space-y-3">
         <div className="flex items-center gap-3">
           <DogAvatar url={dog.photo_path ? dogUrls[dog.photo_path] : null} name={dog.name} size={72} />
-          <div className="min-w-0 flex-1 text-sm text-stone-700">
+          <div className="min-w-0 flex-1 break-words text-sm text-stone-700">
             <p>
               {status?.active_walk
                 ? `Paseando ahora (${nameOf(status.active_walk.walker_id)})`
@@ -110,7 +111,7 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
             </p>
           </div>
         </div>
-        {dog.notes && <p className="rounded-xl bg-stone-50 p-3 text-sm">{dog.notes}</p>}
+        {dog.notes && <p className="whitespace-pre-line break-words rounded-xl bg-stone-50 p-3 text-sm">{dog.notes}</p>}
 
         {mineInProgress ? (
           <Link href={`/paseo/${status!.active_walk!.id}`} className="btn-primary w-full">
@@ -119,14 +120,15 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
         ) : isCaretaker ? (
           status?.can_walk ? (
             <Link href={`/paseo/nuevo?perro=${id}`} className="btn-primary w-full">
-              🐕 Iniciar paseo
+              <DogIcon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              Iniciar paseo
             </Link>
           ) : (
             <div>
               <button className="btn-primary w-full" disabled>
                 Iniciar paseo
               </button>
-              <p className="mt-1 text-center text-sm text-amber-700">{status?.reason ?? "Estado no disponible"}</p>
+              <p className="mt-1 break-words text-center text-sm text-amber-700">{status?.reason ?? "Estado no disponible"}</p>
             </div>
           )
         ) : isOwner ? (
@@ -138,9 +140,9 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
 
       {dog.monthly_budget_cents != null && (
         <section className="card mt-4">
-          <div className="flex justify-between text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
             <span className="font-medium">Bolsa del mes</span>
-            <span>
+            <span className="whitespace-nowrap">
               {formatMoney(spent)} / {formatMoney(dog.monthly_budget_cents)}
             </span>
           </div>
@@ -163,11 +165,12 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
         ) : (
           <ul className="divide-y divide-stone-100">
             {balances.map((b) => (
-              <li key={b.walker_id} className="flex items-center justify-between py-2 text-sm">
-                <span>
-                  {nameOf(b.walker_id)} <span className="text-stone-400">· {b.walks_count} paseos</span>
+              <li key={b.walker_id} className="flex items-center gap-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{nameOf(b.walker_id)}</span>
+                  <span className="block whitespace-nowrap text-xs text-stone-400">{b.walks_count} paseos</span>
                 </span>
-                <span className="text-right">
+                <span className="shrink-0 whitespace-nowrap text-right">
                   <span className="font-semibold text-amber-700">{formatMoney(b.pending_cents)}</span>
                   <span className="block text-xs text-stone-500">pagado {formatMoney(b.paid_cents)}</span>
                 </span>
@@ -185,30 +188,39 @@ export default async function DogPage({ params }: { params: Promise<{ id: string
           <ul className="space-y-3">
             {history.map((w) => (
               <li key={w.id} className="card">
-                <Link href={`/paseos/${w.id}`} className="flex gap-3">
-                  <Thumb url={urls[w.start_photo_path]} label="Foto inicial" />
-                  <Thumb url={w.end_photo_path ? urls[w.end_photo_path] : undefined} label="Foto final" />
-                  <div className="min-w-0 flex-1 text-sm">
-                    <div className="font-medium">{nameOf(w.walker_id)}</div>
-                    <div className="text-stone-500">{formatDateTime(w.started_at)}</div>
-                    {w.status === "completed" ? (
-                      <div>
-                        {formatDuration(w.duration_seconds)} · {formatDistance(w.distance_m)}
+                <Link href={`/paseos/${w.id}`} className="block space-y-2 text-sm">
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{nameOf(w.walker_id)}</div>
+                      <div className="whitespace-nowrap text-xs text-stone-500">{formatDateTime(w.started_at)}</div>
+                    </div>
+                    {w.status === "completed" && (
+                      <div className="shrink-0 whitespace-nowrap text-right font-semibold">
+                        {formatMoney(w.amount_cents)}
                       </div>
-                    ) : (
-                      <Badge tone="blue">En curso</Badge>
                     )}
                   </div>
-                  {w.status === "completed" && (
-                    <div className="text-right text-sm">
-                      <div className="font-semibold">{formatMoney(w.amount_cents)}</div>
-                      <Badge
-                        tone={w.payment === "paid" ? "green" : w.payment === "pending" ? "amber" : "gray"}
-                      >
-                        {w.payment === "paid" ? "Pagado" : w.payment === "pending" ? "Pendiente" : "No cobrable"}
-                      </Badge>
+                  <div className="flex items-center gap-3">
+                    <Thumb url={urls[w.start_photo_path]} label="Foto inicial" />
+                    <Thumb url={w.end_photo_path ? urls[w.end_photo_path] : undefined} label="Foto final" />
+                    <div className="flex min-w-0 flex-1 flex-col items-end gap-1.5 text-right">
+                      {w.status === "completed" ? (
+                        <>
+                          <div className="flex flex-wrap justify-end gap-x-2 text-stone-700">
+                            <span className="whitespace-nowrap">{formatDuration(w.duration_seconds)}</span>
+                            <span className="whitespace-nowrap">{formatDistance(w.distance_m)}</span>
+                          </div>
+                          <Badge
+                            tone={w.payment === "paid" ? "green" : w.payment === "pending" ? "amber" : "gray"}
+                          >
+                            {w.payment === "paid" ? "Pagado" : w.payment === "pending" ? "Pendiente" : "No cobrable"}
+                          </Badge>
+                        </>
+                      ) : (
+                        <Badge tone="blue">En curso</Badge>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </Link>
                 {isOwner && w.payment === "pending" && (
                   <PayActions walkId={w.id} clabe={clabes[w.walker_id] ?? null} />

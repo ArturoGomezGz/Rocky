@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check, Copy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
 
@@ -37,11 +38,13 @@ export default function PayActions({
 
   return (
     <div className="mt-2">
-      <div className="flex gap-2">
-        <button className="btn-secondary btn-sm flex-1" onClick={copy}>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-secondary btn-sm flex-1 whitespace-nowrap" onClick={copy}>
+          <Copy className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
           Copiar CLABE
         </button>
-        <button className="btn-primary btn-sm flex-1" onClick={paid} disabled={busy}>
+        <button className="btn-primary btn-sm flex-1 whitespace-nowrap" onClick={paid} disabled={busy}>
+          <Check className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
           Marcar pagado
         </button>
       </div>

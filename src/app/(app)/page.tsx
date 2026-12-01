@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight, Dog, PawPrint, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { loadDogStatuses, signUrls } from "@/lib/status";
 import { formatTime, timeAgo } from "@/lib/format";
@@ -22,16 +23,20 @@ export default async function HomePage() {
 
   return (
     <>
-      <header className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">🐾 Mis perros</h1>
-        <Link href="/perros/nuevo" className="btn-primary btn-sm">
-          + Perro
+      <header className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="flex min-w-0 items-center gap-2 text-2xl font-bold">
+          <PawPrint className="h-6 w-6 shrink-0 text-brand" strokeWidth={1.75} aria-hidden />
+          <span className="truncate">Mis perros</span>
+        </h1>
+        <Link href="/perros/nuevo" className="btn-primary btn-sm shrink-0 whitespace-nowrap">
+          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
+          Perro
         </Link>
       </header>
 
       {dogs.length === 0 ? (
         <div className="card text-center text-stone-600">
-          <div className="text-5xl">🐕</div>
+          <Dog className="mx-auto h-12 w-12 text-stone-400" strokeWidth={1.25} aria-hidden />
           <p className="mt-2">
             Aún no tienes perros. Registra el tuyo o abre un link de invitación que te mande un
             dueño.
@@ -48,18 +53,16 @@ export default async function HomePage() {
                 <Link href={`/perros/${dog.id}`} className="card flex items-center gap-3 hover:bg-stone-50">
                   <DogAvatar url={dog.photo_path ? urls[dog.photo_path] : null} name={dog.name} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-lg font-semibold">{dog.name}</span>
-                      <Badge tone={isOwner ? "blue" : "gray"}>{isOwner ? "Dueño" : "Cuidador"}</Badge>
-                    </div>
-                    <p className="text-sm text-stone-600">
+                    <div className="truncate text-lg font-semibold">{dog.name}</div>
+                    <p className="break-words text-sm text-stone-600">
                       {st?.active_walk
                         ? `Paseando ahora${st.active_walk.walker_name ? ` (${st.active_walk.is_mine ? "tú" : st.active_walk.walker_name})` : ""}`
                         : lastEnded
                           ? `Último paseo ${timeAgo(lastEnded)}`
                           : "Sin paseos todavía"}
                     </p>
-                    <div className="mt-1">
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      <Badge tone={isOwner ? "blue" : "gray"}>{isOwner ? "Dueño" : "Cuidador"}</Badge>
                       {!st ? (
                         <Badge tone="gray">Estado no disponible</Badge>
                       ) : st.can_walk ? (
@@ -67,13 +70,13 @@ export default async function HomePage() {
                       ) : st.active_walk ? (
                         <Badge tone="blue">En paseo</Badge>
                       ) : st.cooldown_active && st.next_allowed_at ? (
-                        <Badge tone="amber">Espera hasta {formatTime(st.next_allowed_at)}</Badge>
+                        <Badge tone="amber" wrap>Espera hasta {formatTime(st.next_allowed_at)}</Badge>
                       ) : (
-                        <Badge tone="red">{st.reason}</Badge>
+                        <Badge tone="red" wrap>{st.reason}</Badge>
                       )}
                     </div>
                   </div>
-                  <span className="text-2xl text-stone-400">›</span>
+                  <ChevronRight className="h-6 w-6 shrink-0 text-stone-400" strokeWidth={1.75} aria-hidden />
                 </Link>
               </li>
             );

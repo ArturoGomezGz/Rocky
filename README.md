@@ -1,4 +1,4 @@
-# Rocky Walks 🐾
+# Rocky Walks
 
 PWA comunitaria para que vecinos de confianza paseen al perro de un dueño ausente y reciban un pago pequeño. Ver decisiones y alcance del MVP en [CLAUDE.md](./CLAUDE.md). La app **no mueve dinero**: es un libro de registro y el dueño paga por SPEI.
 

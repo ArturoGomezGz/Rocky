@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Camera, PartyPopper, PawPrint } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError, geoErrorMessage } from "@/lib/errors";
@@ -235,19 +236,23 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
     const billable = (result.billable_minutes ?? 0) > 0;
     return (
       <div className="mt-8 space-y-4 text-center">
-        <div className="text-6xl">{billable ? "🎉" : "🐾"}</div>
+        {billable ? (
+          <PartyPopper className="mx-auto h-14 w-14 text-brand" strokeWidth={1.25} aria-hidden />
+        ) : (
+          <PawPrint className="mx-auto h-14 w-14 text-stone-400" strokeWidth={1.25} aria-hidden />
+        )}
         {billable ? (
           <>
-            <h1 className="text-4xl font-black text-brand">+{formatMoney(result.amount_cents)}</h1>
-            <p className="text-stone-600">
+            <h1 className="break-words text-4xl font-black text-brand">+{formatMoney(result.amount_cents)}</h1>
+            <p className="break-words text-stone-600">
               ganados por {result.billable_minutes} min cobrables
               {mins > (result.billable_minutes ?? 0) ? ` (de ${mins} min caminados)` : ""}.
             </p>
           </>
         ) : (
           <>
-            <h1 className="text-2xl font-bold">Paseo no cobrable</h1>
-            <p className="text-stone-600">
+            <h1 className="break-words text-2xl font-bold">Paseo no cobrable</h1>
+            <p className="break-words text-stone-600">
               {mins < dog.min_minutes
                 ? `El paseo duró ${mins} min y el mínimo para cobrar es ${dog.min_minutes} min.`
                 : "Este perro ya alcanzó su límite diario de minutos cobrables."}
@@ -255,7 +260,9 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
           </>
         )}
         <p className="text-sm text-stone-500">
-          {formatDuration(result.duration_seconds)} · {formatDistance(result.distance_m)}
+          <span className="whitespace-nowrap">{formatDuration(result.duration_seconds)}</span>
+          {" · "}
+          <span className="whitespace-nowrap">{formatDistance(result.distance_m)}</span>
         </p>
         <div className="space-y-2">
           <Link href={`/paseos/${result.id}`} className="btn-primary w-full">
@@ -279,17 +286,17 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
       <PageHeader title={dog ? `Paseando a ${dog.name}` : "Paseo"} />
       <div className="space-y-4">
         <div className="card text-center">
-          <div className="font-mono text-6xl font-bold tabular-nums">{formatDuration(elapsed)}</div>
+          <div className="font-mono text-5xl font-bold tabular-nums min-[360px]:text-6xl">{formatDuration(elapsed)}</div>
           <div className="mt-1 text-lg text-stone-600">{formatDistance(distance)}</div>
           {dog && (
-            <p className="hint">
+            <p className="hint break-words">
               Se cobra a partir de {dog.min_minutes} min · máx. {dog.max_minutes_per_walk} min por paseo
             </p>
           )}
         </div>
 
         {gpsError && (
-          <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{gpsError}</div>
+          <div className="break-words rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{gpsError}</div>
         )}
 
         <RouteMapLoader points={points} follow className="h-64" />
@@ -312,7 +319,14 @@ export default function WalkPage({ params }: { params: Promise<{ id: string }> }
             <label
               className={`btn-primary w-full cursor-pointer ${phase === "sending" ? "pointer-events-none opacity-50" : ""}`}
             >
-              {phase === "sending" ? "Guardando paseo…" : "📸 Abrir cámara y terminar"}
+              {phase === "sending" ? (
+                "Guardando paseo…"
+              ) : (
+                <>
+                  <Camera className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+                  Abrir cámara y terminar
+                </>
+              )}
               <input
                 type="file"
                 accept="image/*"

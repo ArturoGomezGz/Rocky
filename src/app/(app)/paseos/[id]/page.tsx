@@ -37,10 +37,11 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
           <Info label="Duración" value={walk.duration_seconds != null ? formatDuration(walk.duration_seconds) : "En curso"} />
           <Info label="Distancia" value={formatDistance(walk.distance_m)} />
           <Info label="Minutos cobrables" value={String(walk.billable_minutes ?? 0)} />
-          <div>
+          <div className="min-w-0">
             <div className="text-xs text-stone-500">Monto</div>
-            <div className="text-lg font-bold">{formatMoney(walk.amount_cents)}</div>
+            <div className="mb-1 break-words text-lg font-bold">{formatMoney(walk.amount_cents)}</div>
             <Badge
+              wrap
               tone={
                 walk.status === "cancelled"
                   ? "red"
@@ -84,9 +85,9 @@ export default async function WalkDetailPage({ params }: { params: Promise<{ id:
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <div className="text-xs text-stone-500">{label}</div>
-      <div className="font-medium">{value}</div>
+      <div className="break-words font-medium">{value}</div>
     </div>
   );
 }

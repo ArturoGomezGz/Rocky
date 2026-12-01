@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import { Dog } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
@@ -26,7 +27,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
   return (
     <div className="card mt-10 space-y-4 text-center">
-      <div className="text-6xl">🐶</div>
+      <Dog className="mx-auto h-14 w-14 text-brand" strokeWidth={1.25} aria-hidden />
       <h1 className="text-xl font-bold">Te invitaron a pasear un perro</h1>
       <p className="text-sm text-stone-600">
         Al aceptar podrás iniciar paseos, registrarlos con fotos y ganar el pago que defina el dueño.

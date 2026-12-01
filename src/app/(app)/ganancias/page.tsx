@@ -30,13 +30,13 @@ export default async function GananciasPage() {
     <>
       <PageHeader title="Mis ganancias" />
       <div className="grid grid-cols-2 gap-3">
-        <div className="card">
+        <div className="card min-w-0">
           <div className="text-xs text-stone-500">Pendiente por cobrar</div>
-          <div className="text-xl font-bold text-amber-700">{formatMoney(pending)}</div>
+          <div className="break-words text-xl font-bold text-amber-700">{formatMoney(pending)}</div>
         </div>
-        <div className="card">
+        <div className="card min-w-0">
           <div className="text-xs text-stone-500">Ya pagado</div>
-          <div className="text-xl font-bold text-emerald-700">{formatMoney(paid)}</div>
+          <div className="break-words text-xl font-bold text-emerald-700">{formatMoney(paid)}</div>
         </div>
       </div>
 
@@ -45,11 +45,12 @@ export default async function GananciasPage() {
           <h2 className="mb-2 font-semibold">Por perro</h2>
           <ul className="divide-y divide-stone-100 text-sm">
             {balances.map((b) => (
-              <li key={b.dog_id} className="flex items-center justify-between py-2">
-                <Link href={`/perros/${b.dog_id}`}>
-                  {b.dog?.name ?? "Perro"} <span className="text-stone-400">· {b.walks_count} paseos</span>
+              <li key={b.dog_id} className="flex items-center gap-3 py-2">
+                <Link href={`/perros/${b.dog_id}`} className="min-w-0 flex-1">
+                  <span className="block truncate">{b.dog?.name ?? "Perro"}</span>
+                  <span className="block whitespace-nowrap text-xs text-stone-400">{b.walks_count} paseos</span>
                 </Link>
-                <span className="text-right">
+                <span className="shrink-0 whitespace-nowrap text-right">
                   <span className="font-semibold text-amber-700">{formatMoney(b.pending_cents)}</span>
                   <span className="block text-xs text-stone-500">pagado {formatMoney(b.paid_cents)}</span>
                 </span>
@@ -67,12 +68,12 @@ export default async function GananciasPage() {
           <ul className="space-y-2">
             {walks.map((w) => (
               <li key={w.id}>
-                <Link href={`/paseos/${w.id}`} className="card flex items-center justify-between text-sm">
-                  <span>
-                    <span className="font-medium">{w.dog?.name ?? "Perro"}</span>
-                    <span className="block text-xs text-stone-500">{formatDateTime(w.started_at)}</span>
+                <Link href={`/paseos/${w.id}`} className="card flex items-center gap-3 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{w.dog?.name ?? "Perro"}</span>
+                    <span className="block whitespace-nowrap text-xs text-stone-500">{formatDateTime(w.started_at)}</span>
                   </span>
-                  <span className="text-right">
+                  <span className="shrink-0 whitespace-nowrap text-right">
                     <span className="font-semibold">{formatMoney(w.amount_cents)}</span>
                     <span className="block">
                       <Badge tone={w.payment === "paid" ? "green" : w.payment === "pending" ? "amber" : "gray"}>
