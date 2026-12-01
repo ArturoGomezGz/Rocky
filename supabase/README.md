@@ -1,0 +1,35 @@
+# Supabase · Rocky Walks
+
+- Proyecto: `rocky-walks`, ref/id `igadprkxpgypgqnlrnnw`, región us-east-1
+- URL: https://igadprkxpgypgqnlrnnw.supabase.co
+- Migraciones: `migrations/0001`..`0006` (ya aplicadas en el proyecto).
+
+## Auth
+- Trigger `on_auth_user_created` crea `profiles` (full_name = metadata `full_name`, o email/teléfono).
+- Configurar en Dashboard > Auth > URL Configuration: Site URL y Redirect URLs (magic link).
+
+## RPCs (todas solo `authenticated`; los errores llegan en `error.message`)
+| Firma | Retorna | Errores |
+|---|---|---|
+| `start_walk(p_dog uuid, p_photo_path text)` | walks | NOT_AUTHENTICATED, PHOTO_REQUIRED, DOG_NOT_FOUND, NOT_A_CARETAKER, WALK_IN_PROGRESS, `COOLDOWN_ACTIVE until <timestamptz>`, DAILY_LIMIT_REACHED |
+| `end_walk(p_walk uuid, p_photo_path text, p_distance_m int)` | walks | NOT_AUTHENTICATED, PHOTO_REQUIRED, WALK_NOT_FOUND |
+| `cancel_walk(p_walk uuid)` | walks | NOT_AUTHENTICATED, WALK_NOT_FOUND (solo el paseador, en curso) |
+| `mark_walk_paid(p_walk uuid)` | void | NOT_AUTHENTICATED, CANNOT_MARK_PAID (no dueño / no pendiente) |
+| `create_invitation(p_dog uuid)` | uuid token | NOT_AUTHENTICATED, NOT_OWNER |
+| `accept_invitation(p_token uuid)` | uuid dog_id | NOT_AUTHENTICATED, INVITATION_NOT_FOUND, INVITATION_USED, INVITATION_EXPIRED, OWNER_CANNOT_ACCEPT |
+| `get_dog_status(p_dog uuid)` | jsonb | NOT_AUTHENTICATED, NOT_A_MEMBER, DOG_NOT_FOUND |
+| `get_dog_members(p_dog uuid)` | table(user_id, full_name, role, status) | NOT_AUTHENTICATED, NOT_A_MEMBER |
+
+`get_dog_status` devuelve: `dog_id, dog_active, last_walk{id,ended_at,walker_id,walker_name,amount_cents,billable_minutes}|null,
+active_walk{id,started_at,walker_id,walker_name,is_mine}|null, next_allowed_at (fin de cooldown, null si nunca hubo paseo),
+cooldown_active, used_minutes_today, remaining_minutes_today (America/Mexico_City), can_walk`.
+
+`get_dog_members` expone nombres sin CLABE/teléfono (los cuidadores no pueden leer perfiles ajenos; solo el dueño ve el perfil de sus cuidadores y viceversa).
+
+Invitaciones: el dueño puede usar `create_invitation` o insertar en `invitations` directo (RLS). Un token es de un solo uso y expira a los 7 días.
+Solo cuidadores activos pasean; el dueño no. Escrituras en `walks` solo vía RPC. Helpers de RLS viven en el schema `private`.
+
+## Storage (buckets privados, 5 MB, jpeg/png/webp)
+- `walk-photos`: `{dog_id}/{walk_id}/start.jpg|end.jpg`. Lectura e inserción: miembros del perro.
+- `dog-photos`: `{dog_id}/<archivo>`. Lectura: miembros. Escritura/borrado: dueño.
+- El primer segmento de la ruta debe ser el `dog_id`. Usar URLs firmadas (`createSignedUrl`).
