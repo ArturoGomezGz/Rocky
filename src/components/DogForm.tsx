@@ -18,6 +18,9 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
   const [maxWalk, setMaxWalk] = useState(String(dog?.max_minutes_per_walk ?? 30));
   const [maxDay, setMaxDay] = useState(String(dog?.max_minutes_per_day ?? 60));
   const [cooldown, setCooldown] = useState(String(dog?.cooldown_minutes ?? 180));
+  const [reminder, setReminder] = useState(
+    dog ? (dog.ready_reminder_minutes == null ? "" : String(dog.ready_reminder_minutes)) : "60",
+  );
   const [budget, setBudget] = useState(pesosFromCents(dog?.monthly_budget_cents));
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(avatarUrl ?? null);
@@ -39,6 +42,7 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
       max_minutes_per_walk: parseInt(maxWalk, 10),
       max_minutes_per_day: parseInt(maxDay, 10),
       cooldown_minutes: parseInt(cooldown, 10),
+      ready_reminder_minutes: reminder.trim() ? parseInt(reminder, 10) : null,
       monthly_budget_cents: budget.trim() ? centsFromPesos(budget) : null,
     };
     if (
@@ -49,6 +53,9 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
       payload.max_minutes_per_day <= 0
     )
       return setError("Revisa los minutos: deben ser números válidos.");
+
+    if (payload.ready_reminder_minutes !== null && !(payload.ready_reminder_minutes > 0))
+      return setError("El recordatorio debe ser mayor a 0 minutos (o déjalo vacío).");
 
     setSaving(true);
     try {
@@ -150,6 +157,13 @@ export default function DogForm({ dog, avatarUrl }: { dog?: Dog; avatarUrl?: str
           <Num id="maxw" label="Máx. por paseo (min)" value={maxWalk} set={setMaxWalk} />
           <Num id="maxd" label="Máx. por día (min)" value={maxDay} set={setMaxDay} />
           <Num id="cd" label="Espera entre paseos (min)" value={cooldown} set={setCooldown} />
+        </div>
+        <div>
+          <label className="label" htmlFor="reminder">Recordatorio si sigue sin pasear (min)</label>
+          <input id="reminder" type="number" min={1} inputMode="numeric" className="input" value={reminder} onChange={(e) => setReminder(e.target.value)} />
+          <p className="hint">
+            Minutos después de avisar que el perro ya puede salir. Déjalo vacío para no enviar recordatorio.
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="budget">Bolsa mensual (MXN, opcional)</label>

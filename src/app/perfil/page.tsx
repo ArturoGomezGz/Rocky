@@ -7,6 +7,7 @@ import { needsProfile } from "@/lib/profile";
 import { friendlyError } from "@/lib/errors";
 import { ErrorBox, PageHeader } from "@/components/ui";
 import BottomNav from "@/components/BottomNav";
+import { PushSettings } from "@/components/PushSettings";
 
 function ProfileForm() {
   const router = useRouter();
@@ -158,6 +159,7 @@ export default function PerfilPage() {
       <Suspense>
         <ProfileForm />
       </Suspense>
+      <PushSettings />
       <BottomNav />
     </div>
   );

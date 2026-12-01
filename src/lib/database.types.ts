@@ -65,6 +65,7 @@ export type Database = {
           owner_id: string
           photo_path: string | null
           rate_cents_per_minute: number
+          ready_reminder_minutes: number | null
         }
         Insert: {
           active?: boolean
@@ -80,6 +81,7 @@ export type Database = {
           owner_id: string
           photo_path?: string | null
           rate_cents_per_minute?: number
+          ready_reminder_minutes?: number | null
         }
         Update: {
           active?: boolean
@@ -95,6 +97,7 @@ export type Database = {
           owner_id?: string
           photo_path?: string | null
           rate_cents_per_minute?: number
+          ready_reminder_minutes?: number | null
         }
         Relationships: [
           {
@@ -151,6 +154,7 @@ export type Database = {
           created_at: string
           full_name: string
           id: string
+          notify_ready: boolean
           phone: string | null
         }
         Insert: {
@@ -158,6 +162,7 @@ export type Database = {
           created_at?: string
           full_name: string
           id: string
+          notify_ready?: boolean
           phone?: string | null
         }
         Update: {
@@ -165,7 +170,38 @@ export type Database = {
           created_at?: string
           full_name?: string
           id?: string
+          notify_ready?: boolean
           phone?: string | null
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -364,6 +400,14 @@ export type Database = {
       }
       get_dog_status: { Args: { p_dog: string }; Returns: Json }
       mark_walk_paid: { Args: { p_walk: string }; Returns: undefined }
+      prune_push_subscriptions: {
+        Args: { p_endpoints: string[]; p_secret: string }
+        Returns: number
+      }
+      register_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_user_agent?: string }
+        Returns: undefined
+      }
       start_walk: {
         Args: { p_dog: string; p_photo_path: string }
         Returns: {
